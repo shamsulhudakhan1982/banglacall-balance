@@ -5,36 +5,23 @@ $password = "Shamsul45#@"; // আপনার amarip.net প্যানেল�
 $name = "Md. Shamsul Huda Khan";
 $balance = "0.00";
 $status = "ACTIVE";
-$debug_info = "";
 
-// amarip.net-এর মূল পেজ ও জাভাস্ক্রিপ্ট থেকে আসল API পাথ বের করা
+// ব্রাউজারের মতো User-Agent দিয়ে amarip.net-এর মূল পেজ ও হেডার চেক করা
 $ch = curl_init("https://amarip.net");
 curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+curl_setopt($ch, CURLOPT_USERAGENT, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
+curl_setopt($ch, CURLOPT_TIMEOUT, 15);
+
 $html = curl_exec($ch);
+$http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+$curl_err = curl_error($ch);
 curl_close($ch);
 
-// HTML-এ থাকা JS ফাইলগুলো খুঁজে বের করা
-preg_match_all('/src="([^"]+\.js[^"]*)"/', $html, $matches);
-$js_files = $matches[1] ?? [];
-$api_paths = [];
-
-foreach ($js_files as $js) {
-    $js_url = (strpos($js, 'http') === 0) ? $js : "https://amarip.net" . ltrim($js, '/');
-    $ch = curl_init($js_url);
-    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-    $js_code = curl_exec($ch);
-    curl_close($ch);
-    
-    // JS ফাইলের ভেতরে login বা profile এন্ডপয়েন্ট খোঁজা
-    preg_match_all('/["\'](\/[a-zA-Z0-9_\/-]*(?:login|auth|profile|user|balance)[a-zA-Z0-9_\/-]*)["\']/', $js_code, $api_matches);
-    if (!empty($api_matches[1])) {
-        $api_paths = array_merge($api_paths, $api_matches[1]);
-    }
-}
-$api_paths = array_unique($api_paths);
-$debug_info = "Found APIs: " . implode(", ", array_slice($api_paths, 0, 6));
+// HTML-এর ভেতরে থাকা স্ক্রিপ্ট বা লিংক দেখা
+$snippet = htmlspecialchars(substr(trim($html), 0, 180));
+$debug_info = "Code: $http_code | Err: $curl_err | HTML: $snippet";
 
 if (isset($_GET['plain'])) {
     echo "BDT " . $balance;
