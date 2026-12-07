@@ -18,14 +18,24 @@ function get_url($u) {
 }
 
 $html = get_url("https://amarip.net");
-preg_match('/src=["\']([^"\']*login\.js[^"\']*)["\']/', $html, $m1);
-preg_match('/src=["\']([^"\']*profile\.js[^"\']*)["\']/', $html, $m2);
+preg_match_all('/src=["\']([^"\']+)["\']/', $html, $all);
 
-$login_js = !empty($m1[1]) ? get_url("https://amarip.net" . ltrim($m1[1], '/')) : "";
-$profile_js = !empty($m2[1]) ? get_url("https://amarip.net" . ltrim($m2[1], '/')) : "";
+$login_path = "";
+$profile_path = "";
+foreach (($all[1] ?? []) as $p) {
+    if (strpos($p, 'login.js') !== false) $login_path = $p;
+    if (strpos($p, 'profile.js') !== false) $profile_path = $p;
+}
 
-$login_code = htmlspecialchars(substr(trim($login_js), 0, 350));
-$profile_code = htmlspecialchars(substr(trim($profile_js), 0, 350));
+$login_js = $login_path ? get_url("https://amarip.net" . ltrim($login_path, '/')) : "Not found";
+$profile_js = $profile_path ? get_url("https://amarip.net" . ltrim($profile_path, '/')) : "Not found";
+
+// JS কোডের ভেতর থেকে API বা Fetch/Ajax কলগুলো ফিল্টার করা
+preg_match_all('/(?:fetch|ajax|post|get|url|api|endpoint|server)[^\n;]{0,120}/i', $login_js, $l_matches);
+preg_match_all('/(?:fetch|ajax|post|get|url|api|endpoint|server)[^\n;]{0,120}/i', $profile_js, $p_matches);
+
+$l_out = htmlspecialchars(implode(" | ", array_slice($l_matches[0] ?? [], 0, 5)));
+$p_out = htmlspecialchars(implode(" | ", array_slice($p_matches[0] ?? [], 0, 5)));
 
 if (isset($_GET['plain'])) {
     echo "BDT " . $balance;
@@ -69,8 +79,9 @@ $time = date('d M Y, h:i:s A');
         <div><strong>আইপি নম্বর:</strong> <?php echo $username; ?></div>
         <div style="font-size:12px; color:#6ee7b7; margin-top:5px;">আপডেট: <?php echo $time; ?></div>
         <div class="debug">
-            <strong>Login JS:</strong> <?php echo $login_code; ?><br><br>
-            <strong>Profile JS:</strong> <?php echo $profile_code; ?>
+            <strong>Paths:</strong> <?php echo "$login_path | $profile_path"; ?><br><br>
+            <strong>Login Calls:</strong> <?php echo $l_out; ?><br><br>
+            <strong>Profile Calls:</strong> <?php echo $p_out; ?>
         </div>
     </div>
     <button class="btn" onclick="location.reload()">🔄 রিফ্রেশ করুন</button>
