@@ -1,4 +1,7 @@
 <?php
+echo "BANGLA CALL SERVER WORKING";
+?>
+<?php
 $username = "09649225502";
 $password = "Shamsul45#@"; // আপনার amarip.net প্যানেলের পাসওয়ার্ড দিন
 
