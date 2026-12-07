@@ -7,40 +7,34 @@ $balance = "0.00";
 $status = "ACTIVE";
 $debug_info = "";
 
-// amarip.net (Semux/SCL Panel)-এর সম্ভাব্য লগইন এন্ডপয়েন্টসমূহ
-$urls = [
-    "https://amarip.net",
-    "https://amarip.net",
-    "https://amarip.net",
-    "https://amarip.net"
-];
+// amarip.net-এর মূল পেজ ও জাভাস্ক্রিপ্ট থেকে আসল API পাথ বের করা
+$ch = curl_init("https://amarip.net");
+curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+$html = curl_exec($ch);
+curl_close($ch);
 
-foreach ($urls as $login_url) {
-    $ch = curl_init();
-    curl_setopt($ch, CURLOPT_URL, $login_url);
-    curl_setopt($ch, CURLOPT_POST, true);
-    curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode(["username" => $username, "password" => $password, "user" => $username]));
-    curl_setopt($ch, CURLOPT_HTTPHEADER, ["Content-Type: application/json", "Accept: application/json"]);
+// HTML-এ থাকা JS ফাইলগুলো খুঁজে বের করা
+preg_match_all('/src="([^"]+\.js[^"]*)"/', $html, $matches);
+$js_files = $matches[1] ?? [];
+$api_paths = [];
+
+foreach ($js_files as $js) {
+    $js_url = (strpos($js, 'http') === 0) ? $js : "https://amarip.net" . ltrim($js, '/');
+    $ch = curl_init($js_url);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
     curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-    curl_setopt($ch, CURLOPT_TIMEOUT, 10);
-    
-    $res = curl_exec($ch);
-    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $err = curl_error($ch);
+    $js_code = curl_exec($ch);
     curl_close($ch);
-
-    if ($code == 200 && !empty($res)) {
-        $debug_info = "200 OK: " . substr(strip_tags($res), 0, 100);
-        $data = json_decode($res, true);
-        if (isset($data['balance'])) {
-            $balance = number_format((float)$data['balance'], 2);
-            break;
-        }
-    } else {
-        $debug_info .= basename($login_url) . ":$code ";
+    
+    // JS ফাইলের ভেতরে login বা profile এন্ডপয়েন্ট খোঁজা
+    preg_match_all('/["\'](\/[a-zA-Z0-9_\/-]*(?:login|auth|profile|user|balance)[a-zA-Z0-9_\/-]*)["\']/', $js_code, $api_matches);
+    if (!empty($api_matches[1])) {
+        $api_paths = array_merge($api_paths, $api_matches[1]);
     }
 }
+$api_paths = array_unique($api_paths);
+$debug_info = "Found APIs: " . implode(", ", array_slice($api_paths, 0, 6));
 
 if (isset($_GET['plain'])) {
     echo "BDT " . $balance;
@@ -82,7 +76,7 @@ $time = date('d M Y, h:i:s A');
         <div><strong>নাম:</strong> <?php echo $name; ?></div>
         <div><strong>আইপি নম্বর:</strong> <?php echo $username; ?></div>
         <div style="font-size:12px; color:#6ee7b7; margin-top:5px;">আপডেট: <?php echo $time; ?></div>
-        <?php if($balance == "0.00") echo "<div style='font-size:11px; color:#fbbf24; margin-top:8px; word-break:break-all;'>Status: $debug_info</div>"; ?>
+        <div style="font-size:11px; color:#fbbf24; margin-top:8px; word-break:break-all;"><?php echo $debug_info; ?></div>
     </div>
     <button class="btn" onclick="location.reload()">🔄 রিফ্রেশ করুন</button>
 </div>
