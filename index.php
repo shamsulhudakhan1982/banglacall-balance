@@ -1,6 +1,9 @@
 <?php
+ini_set('display_errors', 1);
+error_reporting(E_ALL);
+
 $username = "09649225502";
-$password = "Shamsul45#@"; // আপনার amarip.net প্যানেলের পাসওয়ার্ড দিন
+$password = "Shamsul45#@"; // এখানে আপনার amarip.net প্যানেলের পাসওয়ার্ড দিন
 
 $name = "Md. Shamsul Huda Khan";
 $balance = "0.00";
@@ -16,7 +19,7 @@ curl_setopt($ch, CURLOPT_USERAGENT, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) A
 curl_exec($ch);
 curl_close($ch);
 
-function get_js($path, $cookie) {
+function fetch_file($path, $cookie) {
     $ch = curl_init("https://amarip.net" . $path);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
     curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
@@ -28,20 +31,23 @@ function get_js($path, $cookie) {
     return $res;
 }
 
-$login_js = get_js("/static/js/pages/login.js", $cookie);
-$profile_js = get_js("/static/js/pages/profile.js", $cookie);
-$dashboard_js = get_js("/static/js/pages/dashboard.js", $cookie);
+$login_js = fetch_file("/static/js/pages/login.js", $cookie);
+$profile_js = fetch_file("/static/js/pages/profile.js", $cookie);
+$dashboard_js = fetch_file("/static/js/pages/dashboard.js", $cookie);
 
 preg_match_all('/["\'](\/api\/[a-zA-Z0-9_\/-]+)["\']/', $login_js . "\n" . $profile_js . "\n" . $dashboard_js, $m);
 $apis = array_unique($m[1] ?? []);
 $found_apis = implode(" | ", $apis);
 
-// পাওয়া লগইন API দিয়ে অটো-লগইন ও ব্যালেন্স আনার চেষ্টা
 $login_ep = "";
 $prof_ep = "";
 foreach ($apis as $ep) {
-    if (strpos($ep, 'login') !== false || strpos($ep, 'auth') !== false) $login_ep = $ep;
-    if (strpos($ep, 'profile') !== false || strpos($ep, 'dashboard') !== false || strpos($ep, 'user') !== false) $prof_ep = $ep;
+    if (strpos($ep, 'login') !== false || strpos($ep, 'auth') !== false) {
+        $login_ep = $ep;
+    }
+    if (strpos($ep, 'profile') !== false || strpos($ep, 'dashboard') !== false || strpos($ep, 'user') !== false) {
+        $prof_ep = $ep;
+    }
 }
 
 $api_debug = "";
@@ -63,7 +69,9 @@ if ($login_ep) {
 
     if ($prof_ep) {
         $headers = ["Accept: application/json"];
-        if ($token) $headers[] = "Authorization: Bearer " . $token;
+        if ($token) {
+            $headers[] = "Authorization: Bearer " . $token;
+        }
         $ch = curl_init("https://amarip.net" . $prof_ep);
         curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
         curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
