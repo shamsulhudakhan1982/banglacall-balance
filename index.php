@@ -5,35 +5,41 @@ $password = "Shamsul45#@"; // আপনার amarip.net প্যানেল�
 $name = "Md. Shamsul Huda Khan";
 $balance = "0.00";
 $status = "ACTIVE";
+$debug_info = "";
 
-$ch = curl_init();
-curl_setopt($ch, CURLOPT_URL, "https://amarip.net");
-curl_setopt($ch, CURLOPT_POST, true);
-curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode(["username" => $username, "password" => $password]));
-curl_setopt($ch, CURLOPT_HTTPHEADER, ["Content-Type: application/json", "Accept: application/json"]);
-curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+// amarip.net (Semux/SCL Panel)-এর সম্ভাব্য লগইন এন্ডপয়েন্টসমূহ
+$urls = [
+    "https://amarip.net",
+    "https://amarip.net",
+    "https://amarip.net",
+    "https://amarip.net"
+];
 
-$login_res = curl_exec($ch);
-$login_data = json_decode($login_res, true);
-$token = $login_data['token'] ?? ($login_data['access_token'] ?? '');
+foreach ($urls as $login_url) {
+    $ch = curl_init();
+    curl_setopt($ch, CURLOPT_URL, $login_url);
+    curl_setopt($ch, CURLOPT_POST, true);
+    curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode(["username" => $username, "password" => $password, "user" => $username]));
+    curl_setopt($ch, CURLOPT_HTTPHEADER, ["Content-Type: application/json", "Accept: application/json"]);
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 10);
+    
+    $res = curl_exec($ch);
+    $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    $err = curl_error($ch);
+    curl_close($ch);
 
-$headers = ["Accept: application/json"];
-if (!empty($token)) {
-    $headers[] = "Authorization: Bearer " . $token;
-}
-
-curl_setopt($ch, CURLOPT_URL, "https://amarip.net");
-curl_setopt($ch, CURLOPT_POST, false);
-curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
-$profile_res = curl_exec($ch);
-curl_close($ch);
-
-$profile_data = json_decode($profile_res, true);
-if (isset($profile_data['balance'])) {
-    $balance = number_format((float)$profile_data['balance'], 2);
-} elseif (isset($profile_data['data']['balance'])) {
-    $balance = number_format((float)$profile_data['data']['balance'], 2);
+    if ($code == 200 && !empty($res)) {
+        $debug_info = "200 OK: " . substr(strip_tags($res), 0, 100);
+        $data = json_decode($res, true);
+        if (isset($data['balance'])) {
+            $balance = number_format((float)$data['balance'], 2);
+            break;
+        }
+    } else {
+        $debug_info .= basename($login_url) . ":$code ";
+    }
 }
 
 if (isset($_GET['plain'])) {
@@ -76,6 +82,7 @@ $time = date('d M Y, h:i:s A');
         <div><strong>নাম:</strong> <?php echo $name; ?></div>
         <div><strong>আইপি নম্বর:</strong> <?php echo $username; ?></div>
         <div style="font-size:12px; color:#6ee7b7; margin-top:5px;">আপডেট: <?php echo $time; ?></div>
+        <?php if($balance == "0.00") echo "<div style='font-size:11px; color:#fbbf24; margin-top:8px; word-break:break-all;'>Status: $debug_info</div>"; ?>
     </div>
     <button class="btn" onclick="location.reload()">🔄 রিফ্রেশ করুন</button>
 </div>
