@@ -6,22 +6,36 @@ $name = "Md. Shamsul Huda Khan";
 $balance = "0.00";
 $status = "ACTIVE";
 
-// ব্রাউজারের মতো User-Agent দিয়ে amarip.net-এর মূল পেজ ও হেডার চেক করা
 $ch = curl_init("https://amarip.net");
 curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
 curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
 curl_setopt($ch, CURLOPT_USERAGENT, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
-curl_setopt($ch, CURLOPT_TIMEOUT, 15);
-
 $html = curl_exec($ch);
-$http_code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-$curl_err = curl_error($ch);
 curl_close($ch);
 
-// HTML-এর ভেতরে থাকা স্ক্রিপ্ট বা লিংক দেখা
-$snippet = htmlspecialchars(substr(trim($html), 0, 180));
-$debug_info = "Code: $http_code | Err: $curl_err | HTML: $snippet";
+// HTML-এর ভেতরের সব script ও link বের করা
+preg_match_all('/src=["\']([^"\']+)["\']/', $html, $matches);
+$scripts = $matches[1] ?? [];
+$found = [];
+
+foreach ($scripts as $src) {
+    $url = (strpos($src, 'http') === 0) ? $src : "https://amarip.net" . ltrim($src, '/');
+    $ch = curl_init($url);
+    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+    curl_setopt($ch, CURLOPT_USERAGENT, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
+    $js = curl_exec($ch);
+    curl_close($ch);
+
+    // JS ফাইলে থাকা API URL বা endpoint খোঁজা
+    preg_match_all('/["\']((?:https?:\/\/[^"\']+)?\/(?:api|rest|v1|v2|auth|user|client|profile|login)[a-zA-Z0-9_\/.-]*)["\']/', $js, $m);
+    if (!empty($m[1])) {
+        $found = array_merge($found, $m[1]);
+    }
+}
+$found = array_unique($found);
+$debug_info = "Scripts: " . count($scripts) . " | APIs: " . implode(", ", array_slice($found, 0, 8));
 
 if (isset($_GET['plain'])) {
     echo "BDT " . $balance;
