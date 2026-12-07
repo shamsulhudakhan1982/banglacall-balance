@@ -9,33 +9,38 @@ $status = "ACTIVE";
 $ch = curl_init("https://amarip.net");
 curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
-curl_setopt($ch, CURLOPT_USERAGENT, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
+curl_setopt($ch, CURLOPT_USERAGENT, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
 $html = curl_exec($ch);
 curl_close($ch);
 
-// HTML-এর ভেতরের সব script ও link বের করা
-preg_match_all('/src=["\']([^"\']+)["\']/', $html, $matches);
+preg_match_all('/src=["\']([^"\']+\.js[^"\']*)["\']/', $html, $matches);
 $scripts = $matches[1] ?? [];
 $found = [];
 
 foreach ($scripts as $src) {
+    // শুধু প্যানেলের নিজস্ব স্ক্রিপ্টগুলো চেক করা (jquery/bootstrap বাদে)
+    if (preg_match('/(jquery|bootstrap|angular|fontawesome|moment)/i', $src)) continue;
+
     $url = (strpos($src, 'http') === 0) ? $src : "https://amarip.net" . ltrim($src, '/');
     $ch = curl_init($url);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
     curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-    curl_setopt($ch, CURLOPT_USERAGENT, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
+    curl_setopt($ch, CURLOPT_USERAGENT, "Mozilla/5.0");
     $js = curl_exec($ch);
     curl_close($ch);
 
-    // JS ফাইলে থাকা API URL বা endpoint খোঁজা
-    preg_match_all('/["\']((?:https?:\/\/[^"\']+)?\/(?:api|rest|v1|v2|auth|user|client|profile|login)[a-zA-Z0-9_\/.-]*)["\']/', $js, $m);
+    // JS ফাইলে থাকা http/url/post/get কলগুলো খোঁজা
+    preg_match_all('/(?:url\s*[:=]\s*|post\(|get\(|ajax\()["\']([^"\']{3,60})["\']/', $js, $m);
     if (!empty($m[1])) {
-        $found = array_merge($found, $m[1]);
+        foreach ($m[1] as $path) {
+            if (strpos($path, '.html') === false && strpos($path, '.css') === false) {
+                $found[] = $path;
+            }
+        }
     }
 }
 $found = array_unique($found);
-$debug_info = "Scripts: " . count($scripts) . " | APIs: " . implode(", ", array_slice($found, 0, 8));
+$debug_info = "Paths: " . implode(" | ", array_slice($found, 0, 12));
 
 if (isset($_GET['plain'])) {
     echo "BDT " . $balance;
