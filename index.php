@@ -9,38 +9,34 @@ $status = "ACTIVE";
 $ch = curl_init("https://amarip.net");
 curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-curl_setopt($ch, CURLOPT_USERAGENT, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
+curl_setopt($ch, CURLOPT_USERAGENT, "Mozilla/5.0");
 $html = curl_exec($ch);
 curl_close($ch);
 
 preg_match_all('/src=["\']([^"\']+\.js[^"\']*)["\']/', $html, $matches);
 $scripts = $matches[1] ?? [];
-$found = [];
+$custom_scripts = [];
+$login_context = "";
 
 foreach ($scripts as $src) {
-    // শুধু প্যানেলের নিজস্ব স্ক্রিপ্টগুলো চেক করা (jquery/bootstrap বাদে)
-    if (preg_match('/(jquery|bootstrap|angular|fontawesome|moment)/i', $src)) continue;
+    // তৃতীয় পক্ষের লাইব্রেরি বাদ দিয়ে শুধু প্যানেলের নিজস্ব ফাইল নেওয়া
+    if (preg_match('/(jquery|bootstrap|angular|fontawesome|moment|chart|datatables|select2|toastr|sweetalert)/i', $src)) continue;
+    $custom_scripts[] = basename(parse_url($src, PHP_URL_PATH));
 
     $url = (strpos($src, 'http') === 0) ? $src : "https://amarip.net" . ltrim($src, '/');
     $ch = curl_init($url);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
     curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-    curl_setopt($ch, CURLOPT_USERAGENT, "Mozilla/5.0");
     $js = curl_exec($ch);
     curl_close($ch);
 
-    // JS ফাইলে থাকা http/url/post/get কলগুলো খোঁজা
-    preg_match_all('/(?:url\s*[:=]\s*|post\(|get\(|ajax\()["\']([^"\']{3,60})["\']/', $js, $m);
-    if (!empty($m[1])) {
-        foreach ($m[1] as $path) {
-            if (strpos($path, '.html') === false && strpos($path, '.css') === false) {
-                $found[] = $path;
-            }
-        }
+    // JS ফাইলের ভেতরে যেখানে 'password' বা 'login' লেখা আছে তার আশপাশের কোড নেওয়া
+    if (preg_match('/.{0,80}(?:password|authenticate|signin).{0,80}/i', $js, $m)) {
+        $login_context .= "[" . basename($src) . ": " . htmlspecialchars(trim($m[0])) . "] ";
     }
 }
-$found = array_unique($found);
-$debug_info = "Paths: " . implode(" | ", array_slice($found, 0, 12));
+
+$debug_info = "Files: " . implode(", ", $custom_scripts) . " || Code: " . substr($login_context, 0, 220);
 
 if (isset($_GET['plain'])) {
     echo "BDT " . $balance;
