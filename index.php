@@ -11,31 +11,22 @@ function get_url($u) {
     curl_setopt($c, CURLOPT_RETURNTRANSFER, true);
     curl_setopt($c, CURLOPT_SSL_VERIFYPEER, false);
     curl_setopt($c, CURLOPT_FOLLOWLOCATION, true);
-    curl_setopt($c, CURLOPT_USERAGENT, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
+    curl_setopt($c, CURLOPT_USERAGENT, "Mozilla/5.0");
     $r = curl_exec($c);
     curl_close($c);
     return $r;
 }
 
-$html = get_url("https://amarip.net");
-preg_match_all('/src=["\']([^"\']+)["\']/', $html, $all);
+// app.js এবং login.js সরাসরি পড়া
+$app_js = get_url("https://amarip.net");
+$login_js = get_url("https://amarip.net");
 
-$login_path = "";
-$profile_path = "";
-foreach (($all[1] ?? []) as $p) {
-    if (strpos($p, 'login.js') !== false) $login_path = $p;
-    if (strpos($p, 'profile.js') !== false) $profile_path = $p;
-}
+// app.js ও login.js-এর ভেতরের কোড ও endpoint স্ট্রিং বের করা
+preg_match_all('/["\'](\/[a-zA-Z0-9_\/-]+)["\']/', $app_js . "\n" . $login_js, $m);
+$endpoints = array_unique($m[1] ?? []);
 
-$login_js = $login_path ? get_url("https://amarip.net" . ltrim($login_path, '/')) : "Not found";
-$profile_js = $profile_path ? get_url("https://amarip.net" . ltrim($profile_path, '/')) : "Not found";
-
-// JS কোডের ভেতর থেকে API বা Fetch/Ajax কলগুলো ফিল্টার করা
-preg_match_all('/(?:fetch|ajax|post|get|url|api|endpoint|server)[^\n;]{0,120}/i', $login_js, $l_matches);
-preg_match_all('/(?:fetch|ajax|post|get|url|api|endpoint|server)[^\n;]{0,120}/i', $profile_js, $p_matches);
-
-$l_out = htmlspecialchars(implode(" | ", array_slice($l_matches[0] ?? [], 0, 5)));
-$p_out = htmlspecialchars(implode(" | ", array_slice($p_matches[0] ?? [], 0, 5)));
+$ep_list = htmlspecialchars(implode(" | ", array_slice($endpoints, 0, 15)));
+$login_snip = htmlspecialchars(substr(preg_replace('/\s+/', ' ', $login_js), 0, 300));
 
 if (isset($_GET['plain'])) {
     echo "BDT " . $balance;
@@ -79,9 +70,8 @@ $time = date('d M Y, h:i:s A');
         <div><strong>আইপি নম্বর:</strong> <?php echo $username; ?></div>
         <div style="font-size:12px; color:#6ee7b7; margin-top:5px;">আপডেট: <?php echo $time; ?></div>
         <div class="debug">
-            <strong>Paths:</strong> <?php echo "$login_path | $profile_path"; ?><br><br>
-            <strong>Login Calls:</strong> <?php echo $l_out; ?><br><br>
-            <strong>Profile Calls:</strong> <?php echo $p_out; ?>
+            <strong>Endpoints:</strong> <?php echo $ep_list; ?><br><br>
+            <strong>Login Code:</strong> <?php echo $login_snip; ?>
         </div>
     </div>
     <button class="btn" onclick="location.reload()">🔄 রিফ্রেশ করুন</button>
