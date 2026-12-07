@@ -6,27 +6,34 @@ $name = "Md. Shamsul Huda Khan";
 $balance = "0.00";
 $status = "ACTIVE";
 
-function get_url($u) {
-    $c = curl_init($u);
-    curl_setopt($c, CURLOPT_RETURNTRANSFER, true);
-    curl_setopt($c, CURLOPT_SSL_VERIFYPEER, false);
-    curl_setopt($c, CURLOPT_FOLLOWLOCATION, true);
-    curl_setopt($c, CURLOPT_USERAGENT, "Mozilla/5.0");
-    $r = curl_exec($c);
-    curl_close($c);
-    return $r;
-}
+$cookie = "/tmp/cookie.txt";
+$ch = curl_init("https://amarip.net");
+curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
+curl_setopt($ch, CURLOPT_COOKIEJAR, $cookie);
+curl_setopt($ch, CURLOPT_COOKIEFILE, $cookie);
+curl_setopt($ch, CURLOPT_USERAGENT, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
+$html = curl_exec($ch);
+$final_url = curl_getinfo($ch, CURLINFO_EFFECTIVE_URL);
+curl_close($ch);
 
-// app.js এবং login.js সরাসরি পড়া
-$app_js = get_url("https://amarip.net");
-$login_js = get_url("https://amarip.net");
+// HTML-এ login.js লেখাটি ঠিক কীভাবে আছে (সম্পূর্ণ ট্যাগ) তা দেখা
+preg_match('/<script[^>]*login\.js[^>]*>/', $html, $tag);
+$script_tag = htmlspecialchars($tag[0] ?? 'Not found');
 
-// app.js ও login.js-এর ভেতরের কোড ও endpoint স্ট্রিং বের করা
-preg_match_all('/["\'](\/[a-zA-Z0-9_\/-]+)["\']/', $app_js . "\n" . $login_js, $m);
-$endpoints = array_unique($m[1] ?? []);
+// কুকি ও Referer হেডারসহ login.js পড়া
+$js_url = rtrim($final_url, '/') . "/static/js/pages/login.js";
+$ch = curl_init($js_url);
+curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+curl_setopt($ch, CURLOPT_COOKIEFILE, $cookie);
+curl_setopt($ch, CURLOPT_REFERER, $final_url);
+curl_setopt($ch, CURLOPT_USERAGENT, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
+$js_res = curl_exec($ch);
+curl_close($ch);
 
-$ep_list = htmlspecialchars(implode(" | ", array_slice($endpoints, 0, 15)));
-$login_snip = htmlspecialchars(substr(preg_replace('/\s+/', ' ', $login_js), 0, 300));
+$js_snip = htmlspecialchars(substr(preg_replace('/\s+/', ' ', $js_res), 0, 250));
 
 if (isset($_GET['plain'])) {
     echo "BDT " . $balance;
@@ -70,8 +77,9 @@ $time = date('d M Y, h:i:s A');
         <div><strong>আইপি নম্বর:</strong> <?php echo $username; ?></div>
         <div style="font-size:12px; color:#6ee7b7; margin-top:5px;">আপডেট: <?php echo $time; ?></div>
         <div class="debug">
-            <strong>Endpoints:</strong> <?php echo $ep_list; ?><br><br>
-            <strong>Login Code:</strong> <?php echo $login_snip; ?>
+            <strong>Final URL:</strong> <?php echo $final_url; ?><br>
+            <strong>Tag:</strong> <?php echo $script_tag; ?><br><br>
+            <strong>JS Content:</strong> <?php echo $js_snip; ?>
         </div>
     </div>
     <button class="btn" onclick="location.reload()">🔄 রিফ্রেশ করুন</button>
