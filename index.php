@@ -6,31 +6,26 @@ $name = "Md. Shamsul Huda Khan";
 $balance = "0.00";
 $status = "ACTIVE";
 
-$ch = curl_init("https://amarip.net");
-curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-$html = curl_exec($ch);
-curl_close($ch);
-
-// login.js এবং profile.js-এর সঠিক পাথ খুঁজে বের করা
-preg_match('/src=["\']([^"\']*login\.js[^"\']*)["\']/', $html, $m1);
-preg_match('/src=["\']([^"\']*profile\.js[^"\']*)["\']/', $html, $m2);
-
-$login_js_url = !empty($m1[1]) ? "https://amarip.net" . ltrim($m1[1], '/') : "";
-$profile_js_url = !empty($m2[1]) ? "https://amarip.net" . ltrim($m2[1], '/') : "";
-
-function fetch_js($u) {
-    if (!$u) return "";
+function get_url($u) {
     $c = curl_init($u);
     curl_setopt($c, CURLOPT_RETURNTRANSFER, true);
     curl_setopt($c, CURLOPT_SSL_VERIFYPEER, false);
+    curl_setopt($c, CURLOPT_FOLLOWLOCATION, true);
+    curl_setopt($c, CURLOPT_USERAGENT, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
     $r = curl_exec($c);
     curl_close($c);
     return $r;
 }
 
-$login_code = htmlspecialchars(substr(trim(fetch_js($login_js_url)), 0, 350));
-$profile_code = htmlspecialchars(substr(trim(fetch_js($profile_js_url)), 0, 350));
+$html = get_url("https://amarip.net");
+preg_match('/src=["\']([^"\']*login\.js[^"\']*)["\']/', $html, $m1);
+preg_match('/src=["\']([^"\']*profile\.js[^"\']*)["\']/', $html, $m2);
+
+$login_js = !empty($m1[1]) ? get_url("https://amarip.net" . ltrim($m1[1], '/')) : "";
+$profile_js = !empty($m2[1]) ? get_url("https://amarip.net" . ltrim($m2[1], '/')) : "";
+
+$login_code = htmlspecialchars(substr(trim($login_js), 0, 350));
+$profile_code = htmlspecialchars(substr(trim($profile_js), 0, 350));
 
 if (isset($_GET['plain'])) {
     echo "BDT " . $balance;
