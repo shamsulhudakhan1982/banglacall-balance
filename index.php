@@ -1,110 +1,201 @@
 <?php
-// ১. এখানে আপনার বাংলা কল সার্ভার থেকে ব্যালেন্স আনার কোড থাকবে
-// (আপনার বর্তমান কোডে যেভাবে $balance বা ব্যালেন্স ভেরিয়েবলটি আছে, সেটি এখানেই থাকবে)
-
-// ২. Softphone অ্যাপের পপ-আপ ব্যালেন্সের জন্য এই অংশটি বসান:
-if (isset($_GET['raw'])) {
-    header('Content-Type: text/plain');
-    echo "BDT " . $balance; // আপনার কোডে ব্যালেন্সের ভেরিয়েবল নাম অন্য কিছু হলে সেটি দিন
-    exit;
-}
-?>
-<!DOCTYPE html>
-<html lang="bn">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Bangla Call Live Balance</title>
-    <!-- আপনার বর্তমান CSS স্টাইলগুলো এখানে থাকবে -->
-</head>
-<body>
-    <!-- আপনার বর্তমান কার্ডের HTML কোডগুলো এখানে থাকবে -->
-    <!-- (খেয়াল রাখবেন একদম নিচে যেন বাড়তি ?raw=1 লেখা না থাকে) -->
-</body>
-</html>
-<?php
-echo "BANGLA CALL SERVER WORKING";
-?>
-<?php
-$username = "09649225502";
-$password = "Shamsul45#@"; // আপনার amarip.net প্যানেলের পাসওয়ার্ড দিন
-
-$name = "Md. Shamsul Huda Khan";
-$balance = "0.00";
-$status = "ACTIVE";
-
-$ch = curl_init();
-curl_setopt($ch, CURLOPT_URL, "https://amarip.net");
-curl_setopt($ch, CURLOPT_POST, true);
-curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode(["username" => $username, "password" => $password]));
-curl_setopt($ch, CURLOPT_HTTPHEADER, ["Content-Type: application/json", "Accept: application/json"]);
-curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-
-$login_res = curl_exec($ch);
-$login_data = json_decode($login_res, true);
-$token = $login_data['token'] ?? ($login_data['access_token'] ?? '');
-
-$headers = ["Accept: application/json"];
-if (!empty($token)) {
-    $headers[] = "Authorization: Bearer " . $token;
-}
-
-curl_setopt($ch, CURLOPT_URL, "https://amarip.net");
-curl_setopt($ch, CURLOPT_POST, false);
-curl_setopt($ch, CURLOPT_HTTPHEADER, $headers);
-$profile_res = curl_exec($ch);
-curl_close($ch);
-
-$profile_data = json_decode($profile_res, true);
-if (isset($profile_data['balance'])) {
-    $balance = number_format((float)$profile_data['balance'], 2);
-} elseif (isset($profile_data['data']['balance'])) {
-    $balance = number_format((float)$profile_data['data']['balance'], 2);
-}
-
-if (isset($_GET['plain'])) {
-    echo "BDT " . $balance;
-    exit;
-}
-
+error_reporting(0);
 date_default_timezone_set('Asia/Dhaka');
-$time = date('d M Y, h:i:s A');
+
+$user = $_GET['user'] ?? '09649225502';
+$password = $_GET['pass'] ?? 'Shamsul45#@';
+
+function getBanglaCallBalance($user, $password) {
+    $baseUrl = 'https://amarip.net';
+    $ch = curl_init();
+    curl_setopt_array($ch, [
+        CURLOPT_RETURNTRANSFER => true,
+        CURLOPT_FOLLOWLOCATION => true,
+        CURLOPT_SSL_VERIFYPEER => false,
+        CURLOPT_USERAGENT => 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
+    ]);
+
+    $loginUrls = ['/api/login', '/api/auth/login', '/api/token'];
+    $payload = json_encode(['username' => $user, 'password' => $password]);
+    $token = '';
+    $loginData = [];
+
+    foreach ($loginUrls as $lu) {
+        curl_setopt_array($ch, [
+            CURLOPT_URL => $baseUrl . $lu,
+            CURLOPT_POST => true,
+            CURLOPT_POSTFIELDS => $payload,
+            CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Accept: application/json']
+        ]);
+        $res = curl_exec($ch);
+        $data = json_decode($res, true);
+        if (!empty($data['token'])) {
+            $token = $data['token'];
+            $loginData = $data;
+            break;
+        }
+    }
+
+    if (empty($token)) {
+        return ['ok' => false, 'status' => 'login_failed', 'message' => 'ইউজারনেম বা পাসওয়ার্ড ভুল হয়েছে'];
+    }
+
+    curl_setopt_array($ch, [
+        CURLOPT_URL => $baseUrl . '/api/clients',
+        CURLOPT_POST => false,
+        CURLOPT_HTTPGET => true,
+        CURLOPT_HTTPHEADER => [
+            'Accept: application/json',
+            'Authorization: Bearer ' . $token,
+            'Referer: https://amarip.net'
+        ]
+    ]);
+    $clientRes = curl_exec($ch);
+    $clientData = json_decode($clientRes, true);
+
+    if (isset($clientData['data'][0]['balance'])) {
+        $info = $clientData['data'][0];
+        $balance = (float)$info['balance'];
+        $currency = $info['currency'] ?? 'BDT';
+        return [
+            'ok' => true,
+            'status' => 'success',
+            'provider' => 'Bangla Call',
+            'name' => $loginData['user']['name'] ?? ($info['name'] ?? 'User'),
+            'user' => $user,
+            'is_active' => $info['is_active'] ?? true,
+            'balance' => $balance,
+            'balance_text' => number_format($balance, 2, '.', ''),
+            'currency' => $currency,
+            'checked_at' => date('d M Y, h:i:s A')
+        ];
+    }
+
+    return ['ok' => false, 'status' => 'error', 'message' => 'সার্ভার থেকে ব্যালেন্স লোড করা যায়নি'];
+}
+
+$data = getBanglaCallBalance($user, $password);
+
+if (isset($_GET['format'])) {
+    if ($_GET['format'] === 'json') {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+    if ($_GET['format'] === 'text') {
+        header('Content-Type: text/plain; charset=utf-8');
+        echo $data['ok'] ? ($data['balance_text'] . ' ' . $data['currency']) : 'Error';
+        exit;
+    }
+    if ($_GET['format'] === 'acrobits') {
+        header('Content-Type: application/xml; charset=utf-8');
+        $bal = $data['ok'] ? $data['balance_text'] : '0.00';
+        $cur = $data['ok'] ? $data['currency'] : 'BDT';
+        echo '<?xml version="1.0" encoding="utf-8"?>';
+        echo '<balance><amount>' . $bal . '</amount><currency>' . $cur . '</currency></balance>';
+        exit;
+    }
+}
 ?>
 <!DOCTYPE html>
 <html lang="bn">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Bangla Call Live Balance</title>
-    <style>
-        body { background: #0a140d; color: #fff; font-family: sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
-        .card { background: #112217; border: 1px solid #1e422b; padding: 25px; border-radius: 15px; width: 90%; max-width: 360px; box-shadow: 0 8px 20px rgba(0,0,0,0.6); }
-        .top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-        .title { color: #22c55e; font-size: 20px; font-weight: bold; }
-        .badge { background: rgba(34,197,94,0.15); color: #22c55e; padding: 4px 10px; border-radius: 20px; font-size: 12px; border: 1px solid #22c55e; }
-        .bal-box { background: #08100a; padding: 20px; border-radius: 10px; text-align: center; margin-bottom: 15px; border: 1px solid #183622; }
-        .bal { font-size: 36px; font-weight: bold; color: #4ade80; margin-top: 5px; }
-        .info { font-size: 14px; color: #a7f3d0; line-height: 1.8; margin-bottom: 20px; }
-        .btn { background: #16a34a; color: white; border: none; width: 100%; padding: 12px; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bangla Call - Live Balance</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+body {
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    color: #f8fafc;
+}
+.card {
+    background: #1e293b;
+    border: 1px solid #334155;
+    border-radius: 20px;
+    padding: 28px 24px;
+    width: 100%;
+    max-width: 360px;
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.4);
+    text-align: center;
+}
+.header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+.brand { font-size: 16px; font-weight: 700; color: #38bdf8; letter-spacing: 0.5px; }
+.badge {
+    font-size: 12px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-weight: 600;
+    background: <?= ($data['ok'] && $data['is_active']) ? 'rgba(34, 197, 94, 0.2)' : 'rgba(239, 68, 68, 0.2)' ?>;
+    color: <?= ($data['ok'] && $data['is_active']) ? '#4ade80' : '#f87171' ?>;
+}
+.balance-box {
+    background: #0f172a;
+    border-radius: 16px;
+    padding: 22px 15px;
+    margin-bottom: 20px;
+    border: 1px solid #1e293b;
+}
+.label { font-size: 13px; color: #94a3b8; margin-bottom: 6px; }
+.amount { font-size: 38px; font-weight: 800; color: #ffffff; letter-spacing: -0.5px; }
+.currency { font-size: 18px; font-weight: 600; color: #38bdf8; margin-right: 4px; }
+.info { text-align: left; font-size: 13px; color: #cbd5e1; margin-bottom: 22px; background: rgba(15, 23, 42, 0.5); padding: 12px 15px; border-radius: 12px; }
+.info div { display: flex; justify-content: space-between; margin-bottom: 6px; }
+.info div:last-child { margin-bottom: 0; }
+.info span:first-child { color: #94a3b8; }
+.btn {
+    width: 100%;
+    background: #0284c7;
+    color: white;
+    border: none;
+    padding: 13px;
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+.btn:hover { background: #0369a1; }
+.btn:active { transform: scale(0.98); }
+.time { font-size: 11px; color: #64748b; margin-top: 14px; }
+.error-msg { color: #f87171; font-size: 15px; padding: 15px 0; }
+</style>
 </head>
 <body>
 <div class="card">
-    <div class="top">
-        <div class="title">📞 Bangla Call</div>
-        <div class="badge">● <?php echo $status; ?></div>
+    <div class="header">
+        <div class="brand">📞 Bangla Call</div>
+        <div class="badge"><?= ($data['ok'] && $data['is_active']) ? '● Active' : '● Offline' ?></div>
     </div>
-    <div class="bal-box">
-        <div style="color:#86efac; font-size:13px;">Current Live Balance</div>
-        <div class="bal">BDT <?php echo $balance; ?></div>
-    </div>
-    <div class="info">
-        <div><strong>নাম:</strong> <?php echo $name; ?></div>
-        <div><strong>আইপি নম্বর:</strong> <?php echo $username; ?></div>
-        <div style="font-size:12px; color:#6ee7b7; margin-top:5px;">আপডেট: <?php echo $time; ?></div>
-    </div>
-    <button class="btn" onclick="location.reload()">🔄 রিফ্রেশ করুন</button>
+    <?php if ($data['ok']): ?>
+        <div class="balance-box">
+            <div class="label">বর্তমান ব্যালেন্স (Current Balance)</div>
+            <div class="amount"><span class="currency"><?= htmlspecialchars($data['currency']) ?></span><?= htmlspecialchars($data['balance_text']) ?></div>
+        </div>
+        <div class="info">
+            <div><span>নাম:</span> <strong><?= htmlspecialchars($data['name']) ?></strong></div>
+            <div><span>আইপি নম্বর:</span> <strong><?= htmlspecialchars($data['user']) ?></strong></div>
+        </div>
+    <?php else: ?>
+        <div class="balance-box">
+            <div class="error-msg">⚠️ <?= htmlspecialchars($data['message']) ?></div>
+        </div>
+    <?php endif; ?>
+    <button class="btn" onclick="this.innerText='লোড হচ্ছে...'; location.reload();">
+        🔄 ব্যালেন্স রিফ্রেশ করুন
+    </button>
+    <?php if ($data['ok']): ?>
+        <div class="time">সর্বশেষ আপডেট: <?= htmlspecialchars($data['checked_at']) ?></div>
+    <?php endif; ?>
 </div>
 </body>
 </html>
