@@ -87,7 +87,15 @@ if (isset($_GET['format'])) {
         echo $data['ok'] ? ($data['balance_text'] . ' ' . $data['currency']) : 'Error';
         exit;
     }
-    if ($_GET['format'] === 'acrobits') {
+    
+if ($_GET['format'] === 'acrobits') {
+        header('Content-Type: text/xml; charset=utf-8');
+        $bal = $data['ok'] ? number_format((float)$data['balance'], 2) . ' ' . $data['currency'] : '0.00 BDT';
+        echo '<?xml version="1.0" encoding="utf-8"?>';
+        echo '<response><error>0</error><balanceString>' . htmlspecialchars($bal) . '</balanceString></response>';
+        exit;
+}
+    {
         header('Content-Type: application/xml; charset=utf-8');
         $bal = $data['ok'] ? $data['balance_text'] : '0.00';
         $cur = $data['ok'] ? $data['currency'] : 'BDT';
