@@ -1,4 +1,28 @@
 <?php
+// ১. এখানে আপনার বাংলা কল সার্ভার থেকে ব্যালেন্স আনার কোড থাকবে
+// (আপনার বর্তমান কোডে যেভাবে $balance বা ব্যালেন্স ভেরিয়েবলটি আছে, সেটি এখানেই থাকবে)
+
+// ২. Softphone অ্যাপের পপ-আপ ব্যালেন্সের জন্য এই অংশটি বসান:
+if (isset($_GET['raw'])) {
+    header('Content-Type: text/plain');
+    echo "BDT " . $balance; // আপনার কোডে ব্যালেন্সের ভেরিয়েবল নাম অন্য কিছু হলে সেটি দিন
+    exit;
+}
+?>
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bangla Call Live Balance</title>
+    <!-- আপনার বর্তমান CSS স্টাইলগুলো এখানে থাকবে -->
+</head>
+<body>
+    <!-- আপনার বর্তমান কার্ডের HTML কোডগুলো এখানে থাকবে -->
+    <!-- (খেয়াল রাখবেন একদম নিচে যেন বাড়তি ?raw=1 লেখা না থাকে) -->
+</body>
+</html>
+<?php
 echo "BANGLA CALL SERVER WORKING";
 ?>
 <?php
@@ -84,4 +108,3 @@ $time = date('d M Y, h:i:s A');
 </div>
 </body>
 </html>
-?raw=1
